@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="receipt-wrap">
+  <div class="receipt">
+
+    <div class="perforation-top" aria-hidden="true"></div>
+
+    <header class="receipt-header">
+      <div class="barcode" aria-hidden="true"></div>
+      <h1>PERSONAL LEDGER</h1>
+      <p class="subline">STATEMENT ISSUED — {{ today }}</p>
+    </header>
+
+    <div class="divider dashed"></div>
+
+    {% if error %}
+    <div class="error-line">** COULD NOT RECORD ENTRY: {{ error }} **</div>
+    <div class="divider dashed"></div>
+    {% endif %}
+
+    <section class="summary-block">
+      <div class="summary-row">
+        <span class="summary-label">TOTAL INCOME</span>
+        <span class="summary-value income">+{{ "%.2f"|format(summary.total_income) }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-label">TOTAL EXPENSE</span>
+        <span class="summary-value expense">-{{ "%.2f"|format(summary.total_expense) }}</span>
+      </div>
+      <div class="divider dashed thin"></div>
+      <div class="summary-row balance-row">
+        <span class="summary-label">BALANCE</span>
+        <span class="summary-value balance {{ 'income' if summary.balance >= 0 else 'expense' }}">
+          {{ "%.2f"|format(summary.balance) }}
+        </span>
+      </div>
+    </section>
+
+    <div class="divider dashed"></div>
+
+    <section class="add-block">
+      <p class="section-title">— NEW ENTRY —</p>
+      <form method="POST" action="{{ url_for('add') }}" class="add-form">
+        <div class="form-row">
+          <label>DATE</label>
+          <input type="date" name="date" value="{{ today }}" required>
+        </div>
+        <div class="form-row">
+          <label>DESCRIPTION</label>
+          <input type="text" name="description" placeholder="e.g. Grocery run" required>
+        </div>
+        <div class="form-row">
+          <label>TYPE</label>
+          <select name="type" id="txn-type" onchange="updateCategoryOptions()" required>
+            <option value="expense">EXPENSE</option>
+            <option value="income">INCOME</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>CATEGORY</label>
+          <select name="category" id="category-select" required>
+            {% for cat in categories.expense %}
+            <option value="{{ cat }}">{{ cat|upper }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>AMOUNT</label>
+          <input type="number" name="amount" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+        <button type="submit" class="stamp-btn">STAMP ENTRY ▸</button>
+      </form>
+    </section>
+
+    <div class="divider dashed"></div>
+
+    {% if expense_breakdown %}
+    <section class="breakdown-block">
+      <p class="section-title">— EXPENSE BREAKDOWN —</p>
+      {% for row in expense_breakdown %}
+      <div class="breakdown-row">
+        <span class="breakdown-cat">{{ row.category|upper }}</span>
+        <span class="breakdown-leader"></span>
+        <span class="breakdown-amt">{{ "%.2f"|format(row.total) }} ({{ row.pct }}%)</span>
+      </div>
+      <div class="breakdown-bar-track">
+        <div class="breakdown-bar-fill" style="width: {{ row.pct }}%;"></div>
+      </div>
+      {% endfor %}
+    </section>
+    <div class="divider dashed"></div>
+    {% endif %}
+
+    <section class="transactions-block">
+      <p class="section-title">— TRANSACTION LOG ({{ transactions|length }}) —</p>
+      {% if transactions %}
+        {% for t in transactions %}
+        <div class="txn-row">
+          <div class="txn-main">
+            <span class="txn-date">{{ t.date }}</span>
+            <span class="txn-desc">{{ t.description }}</span>
+            <span class="txn-cat">[{{ t.category|upper }}]</span>
+          </div>
+          <div class="txn-side">
+            <span class="txn-amt {{ 'income' if t.type == 'income' else 'expense' }}">
+              {{ '+' if t.type == 'income' else '-' }}{{ "%.2f"|format(t.amount) }}
+            </span>
+            <form method="POST" action="{{ url_for('delete', txn_id=t.id) }}" class="void-form">
+              <button type="submit" class="void-btn" title="Void this entry">VOID</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">NO ENTRIES YET — RECORD YOUR FIRST TRANSACTION ABOVE</p>
+      {% endif %}
+    </section>
+
+    <div class="divider dashed"></div>
+
+    <footer class="receipt-footer">
+      <p>*** END OF STATEMENT ***</p>
+      <div class="barcode" aria-hidden="true"></div>
+      <p class="thank-you">THANK YOU FOR TRACKING RESPONSIBLY</p>
+    </footer>
+
+    <div class="perforation-bottom" aria-hidden="true"></div>
+
+  </div>
+</div>
+
+<script>
+const CATEGORY_OPTIONS = {{ categories|tojson }};
+
+function updateCategoryOptions() {
+  const typeSelect = document.getElementById('txn-type');
+  const categorySelect = document.getElementById('category-select');
+  const options = CATEGORY_OPTIONS[typeSelect.value] || [];
+
+  categorySelect.innerHTML = '';
+  options.forEach(function(cat) {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = cat.toUpperCase();
+    categorySelect.appendChild(opt);
+  });
+}
+</script>
+{% endblock %}
